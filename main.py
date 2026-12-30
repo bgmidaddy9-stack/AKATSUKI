@@ -1,6 +1,6 @@
 import os, sqlite3, secrets, hashlib, time
 from datetime import datetime, timezone
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header, HTTPException\nfrom fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 DB=os.getenv("AKATSUKI_DB","akatsuki.db")
@@ -66,4 +66,33 @@ def revoke(license_key:str,x_admin_token:str=Header(default="")):
  with conn() as c:
   q=c.execute("UPDATE licenses SET status='revoked' WHERE key_hash=?",(digest(license_key),))
   if not q.rowcount: raise HTTPException(404,"License not found")
+ return {"ok":True}
+
+class ReferralCreate(BaseModel):
+ code:str=Field(default="",max_length=80)
+class ReferralToggle(BaseModel):
+ code:str
+ active:bool
+@app.get("/panel")
+def panel(): return FileResponse("panel.html")
+@app.get("/admin/referrals")
+def list_referrals(x_admin_token:str=Header(default="")):
+ check(x_admin_token)
+ with conn() as c:
+  return [dict(r) for r in c.execute("SELECT code,active FROM referrals ORDER BY code")]
+@app.post("/admin/referrals")
+def create_referral(x:ReferralCreate,x_admin_token:str=Header(default="")):
+ check(x_admin_token)
+ code=x.code.strip().upper() or ("AKATSUKI-"+secrets.token_hex(4).upper())
+ if len(code)<4: raise HTTPException(400,"Referral code must be at least 4 characters")
+ with conn() as c:
+  try: c.execute("INSERT INTO referrals(code,active) VALUES(?,1)",(code,))
+  except sqlite3.IntegrityError: raise HTTPException(409,"Referral code already exists")
+ return {"ok":True,"code":code}
+@app.post("/admin/referrals/toggle")
+def toggle_referral(x:ReferralToggle,x_admin_token:str=Header(default="")):
+ check(x_admin_token)
+ with conn() as c:
+  q=c.execute("UPDATE referrals SET active=? WHERE code=?",(1 if x.active else 0,x.code))
+  if not q.rowcount: raise HTTPException(404,"Referral code not found")
  return {"ok":True}
