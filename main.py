@@ -1,4 +1,6 @@
 import os, sqlite3, secrets, hashlib, time
+from contextlib import contextmanager
+from pathlib import Path
 from datetime import datetime, timezone
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse
@@ -8,8 +10,19 @@ DB=os.getenv("AKATSUKI_DB","akatsuki.db")
 TOKEN=os.getenv("AKATSUKI_ADMIN_TOKEN","")
 app=FastAPI(title="AKATSUKI License API")
 app.add_middleware(CORSMiddleware,allow_origins=["*"],allow_methods=["*"],allow_headers=["*"])
+@contextmanager
 def conn():
- c=sqlite3.connect(DB); c.row_factory=sqlite3.Row; return c
+ c=sqlite3.connect(DB, timeout=30)
+ c.row_factory=sqlite3.Row
+ c.execute("PRAGMA busy_timeout=30000")
+ try:
+  yield c
+  c.commit()
+ except Exception:
+  c.rollback()
+  raise
+ finally:
+  c.close()
 def now(): return int(time.time())
 def digest(s): return hashlib.sha256(s.encode()).hexdigest()
 def check(t):
@@ -74,8 +87,10 @@ class ReferralCreate(BaseModel):
 class ReferralToggle(BaseModel):
  code:str
  active:bool
+@app.get("/healthz")
+def healthz(): return {"status":"ok","service":"AKATSUKI"}
 @app.get("/panel")
-def panel(): return FileResponse("panel.html")
+def panel(): return FileResponse(str(Path(__file__).with_name("panel.html")))
 @app.get("/admin/referrals")
 def list_referrals(x_admin_token:str=Header(default="")):
  check(x_admin_token)
