@@ -1,6 +1,7 @@
 import os, sqlite3, secrets, hashlib, time
 from datetime import datetime, timezone
-from fastapi import FastAPI, Header, HTTPException\nfrom fastapi.responses import FileResponse
+from fastapi import FastAPI, Header, HTTPException
+from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 DB=os.getenv("AKATSUKI_DB","akatsuki.db")
