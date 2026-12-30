@@ -24,7 +24,7 @@ There is currently no Android APK or Android project in this repository. The dep
 Open the Admin panel URL and sign in with the `AKATSUKI_ADMIN_TOKEN` environment variable configured on the Render service. The token is not stored in this repository and must never be committed to source control.
 
 The panel supports:
-- View user, license, and referral-code totals.
+- View user, license, and referral-code totals.\n- View registered usernames, the referral code used, and registration time.
 - Generate license keys with a label and validity period.
 - View license status and device binding.
 - Revoke a license by entering its original key.
@@ -40,7 +40,7 @@ The panel supports:
 | POST | `/register` | Register a username using an active referral code |
 | POST | `/activate` | Activate a license and bind it to the first device |
 | GET | `/admin/summary` | Admin counts |
-| GET/POST | `/admin/licenses` | List and generate licenses |
+| GET | `/admin/users` | List registered users in the admin panel |\n| GET/POST | `/admin/licenses` | List and generate licenses |
 | POST | `/admin/licenses/revoke` | Revoke a license |
 | GET/POST | `/admin/referrals` | List and create referral codes |
 | POST | `/admin/referrals/toggle` | Enable or disable a referral code |
