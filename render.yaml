@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: akatsuki-license-api
+    runtime: docker
+    rootDir: backend
+    healthCheckPath: /
+    disk:
+      name: akatsuki-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: AKATSUKI_ADMIN_TOKEN
+        generateValue: true
+      - key: AKATSUKI_DB
+        value: /data/akatsuki.db
