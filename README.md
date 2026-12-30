@@ -1,32 +1,64 @@
-# AKATSUKI — Web + Android + License API
+# AKATSUKI — License API & Admin Panel
 
-Source project for a license service and its admin/client interfaces. Intended only for software you own or are authorized to administer; it does not bypass a third-party activation server.
+AKATSUKI is a FastAPI service with a mobile-friendly web admin panel for managing referral codes and software licenses.
 
-## Included
-- FastAPI + SQLite API: referral registration, key generation, activation, device binding, expiry, revoke, admin stats.
-- Responsive web admin panel.
-- Android client source for license activation.
-- Docker deployment files and Render blueprint.
+## Live service
 
-## Deploy API
-1. Push this folder to a private Git repository.
-2. Deploy `backend/` as a Docker web service, or use `render.yaml`.
-3. Set `AKATSUKI_ADMIN_TOKEN` to a long random secret in the host's environment settings. Never put it in the web page or Android app.
-4. Attach persistent disk and set `AKATSUKI_DB=/data/akatsuki.db`.
-5. Confirm `https://YOUR-API/` returns `{"service":"AKATSUKI License API","status":"online"}`.
+- API: https://akatsuki-rn53.onrender.com
+- Admin panel: https://akatsuki-rn53.onrender.com/panel
+- Health check: https://akatsuki-rn53.onrender.com/healthz
+- API documentation: https://akatsuki-rn53.onrender.com/docs
 
-## Web panel
-1. Edit `web/config.js` and set `API_BASE` to the deployed HTTPS API URL.
-2. Host `web/` as a static site (or test locally with `python -m http.server 5173`).
-3. Enter the API admin token and press Connect.
+## Current repository contents
 
-## Android APK
-1. Open `android/` in Android Studio with Android SDK 35.
-2. In `MainActivity.kt`, replace `BASE_URL` with the deployed HTTPS API URL.
-3. Sync Gradle, then Build > Build APK(s).
-4. Install the generated debug APK for testing. For public release, create and protect your own signing key in Android Studio.
+- `main.py` — FastAPI API, SQLite database setup, registration, activation, and admin endpoints.
+- `panel.html` — responsive AKATSUKI admin dashboard.
+- `Dockerfile` — container build and Uvicorn startup.
+- `requirements.txt` — Python dependencies.
+- `render.yaml` — an infrastructure Blueprint template; review its settings and any disk/plan costs before applying it.
 
-## Verified status
-API behavior was previously tested with an isolated test database: health, admin auth, key generation, first-device activation, cross-device rejection, and referral registration. This environment does not have Android SDK/Gradle installed and cannot publish to an external hosting account, so no signed/installable APK or live public URL is claimed.
+There is currently no Android APK or Android project in this repository. The deployed work is the web API and admin panel only.
 
-Before production: add rate limiting, strict CORS allowlist, backups, privacy notice, monitoring, and secure admin login/session handling.
+## Admin panel
+
+Open the Admin panel URL and sign in with the `AKATSUKI_ADMIN_TOKEN` environment variable configured on the Render service. The token is not stored in this repository and must never be committed to source control.
+
+The panel supports:
+- View user, license, and referral-code totals.
+- Generate license keys with a label and validity period.
+- View license status and device binding.
+- Revoke a license by entering its original key.
+- Create referral codes and enable/disable them.
+
+## API endpoints
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/` | Basic service status |
+| GET | `/healthz` | Health check |
+| GET | `/panel` | Admin dashboard |
+| POST | `/register` | Register a username using an active referral code |
+| POST | `/activate` | Activate a license and bind it to the first device |
+| GET | `/admin/summary` | Admin counts |
+| GET/POST | `/admin/licenses` | List and generate licenses |
+| POST | `/admin/licenses/revoke` | Revoke a license |
+| GET/POST | `/admin/referrals` | List and create referral codes |
+| POST | `/admin/referrals/toggle` | Enable or disable a referral code |
+
+Admin endpoints require the `X-Admin-Token` request header.
+
+## Deployment and data persistence
+
+The current Render service uses the repository root as its Docker context. Configure `AKATSUKI_ADMIN_TOKEN` in Render Environment settings.
+
+**Important:** the currently deployed Render service is on the Free plan and has no persistent disk attached. SQLite data stored in the container filesystem can be lost when the service is redeployed or its instance is replaced. Do not use this deployment for important production user/license records until persistent storage or a managed database has been configured.
+
+For a persistent SQLite deployment, attach a supported persistent disk mounted at `/data` and set `AKATSUKI_DB=/data/akatsuki.db`. Persistent disks may require a paid Render plan. Alternatively, migrate the database to a managed PostgreSQL service.
+
+## Security and production checklist
+
+- Keep `AKATSUKI_ADMIN_TOKEN` private; rotate it if it is exposed.
+- Add rate limiting and stricter CORS rules before exposing registration/activation publicly.
+- Configure persistent database storage and backups.
+- Add monitoring and a privacy notice before real users are onboarded.
+- Test registration, activation, expiry, device binding, referral disablement, and revocation before production use.
