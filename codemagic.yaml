@@ -1,0 +1,21 @@
+workflows:
+  akatsuki-android-debug:
+    name: AKATSUKI Android Debug APK
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      java: 17
+    scripts:
+      - name: Install Gradle and Android SDK platform
+        script: |
+          curl -fL https://services.gradle.org/distributions/gradle-8.9-bin.zip -o /tmp/gradle-8.9-bin.zip
+          unzip -q /tmp/gradle-8.9-bin.zip -d /tmp
+          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses
+          "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > "$CM_BUILD_DIR/android-client/local.properties"
+      - name: Build debug APK
+        script: |
+          cd "$CM_BUILD_DIR/android-client"
+          /tmp/gradle-8.9/bin/gradle :app:assembleDebug
+    artifacts:
+      - android-client/app/build/outputs/apk/debug/app-debug.apk
