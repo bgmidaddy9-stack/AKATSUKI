@@ -1,1 +1,2 @@
-fastapi>=0.110,<1\nuvicorn[standard]>=0.27,<1
+fastapi>=0.110,<1
+uvicorn[standard]>=0.27,<1
