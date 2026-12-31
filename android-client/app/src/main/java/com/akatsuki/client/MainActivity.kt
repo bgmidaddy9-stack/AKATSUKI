@@ -381,7 +381,7 @@ private class MadaraIntroView(context: android.content.Context) : View(context) 
         // One glowing Sharingan eye.
         paint(Color.argb(190,255,18,46)); c.drawOval(cx+w*.045f,headY-h*.008f,cx+w*.13f,headY+h*.012f,p)
         paint(Color.WHITE); c.drawCircle(cx+w*.088f,headY+h*.002f,dp(2).toFloat(),p)
-        paint(crimson,Paint.Style.STROKE,dp(1.4f).toFloat()); c.drawCircle(cx+w*.088f,headY+h*.002f,dp(7).toFloat(),p)
+        paint(crimson,Paint.Style.STROKE,dp(1).toFloat()); c.drawCircle(cx+w*.088f,headY+h*.002f,dp(7).toFloat(),p)
         // Floating embers and fire arcs.
         for (i in 0 until 34) {
             val phase=(t*0.45f+i*.173f)%1f
