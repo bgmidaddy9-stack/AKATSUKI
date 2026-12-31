@@ -23,6 +23,8 @@ class HybridRow(dict):
         return super().__getitem__(key)
 
 def hybrid_row(cursor):
+    if cursor.description is None:
+        return lambda values: values
     names = [column.name for column in cursor.description]
     def make_row(values):
         return HybridRow(zip(names, values))
