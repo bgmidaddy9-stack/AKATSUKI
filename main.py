@@ -91,8 +91,9 @@ class ReferralToggle(BaseModel):
     active: bool
 
 @app.get("/")
-def health():
-    return {"service": "AKATSUKI License API", "status": "online"}
+def home():
+    return FileResponse(str(Path(__file__).with_name("user.html")))
+
 
 @app.get("/healthz")
 def healthz():
