@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field, field_validator
 DB = os.getenv("AKATSUKI_DB", "akatsuki.db")
 TOKEN = os.getenv("AKATSUKI_ADMIN_TOKEN", "")
 app = FastAPI(title="AKATSUKI License API", version="1.1.0")
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST", "OPTIONS"], allow_headers=["Content-Type", "X-Admin-Token"])
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST", "OPTIONS"], allow_headers=["Content-Type", "X-Admin-Token", "Authorization"])
 
 @contextmanager
 def conn():
