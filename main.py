@@ -296,3 +296,8 @@ def assign_license(x: AssignKey, x_admin_token: str = Header(default="")):
         if not result.rowcount:
             raise HTTPException(404,"License not found")
     return {"ok":True,"username":x.username}
+
+
+@app.get("/user")
+def user_portal():
+    return FileResponse(str(Path(__file__).with_name("user.html")))
