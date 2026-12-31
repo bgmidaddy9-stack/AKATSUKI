@@ -278,6 +278,22 @@ def user_keys(authorization: str = Header(default="")):
                           FROM licenses WHERE owner_username=? ORDER BY created DESC""",(username,)).fetchall()
     return [dict(r) for r in rows]
 
+@app.post("/user/generate")
+def user_generate(x: Generate, authorization: str = Header(default="")):
+    username = current_user(authorization.removeprefix("Bearer ").strip())
+    raw = "AKT-" + secrets.token_urlsafe(20).replace("-", "").replace("_", "")[:24].upper()
+    created = now()
+    expires = 0 if x.duration_hours == 0 else created + x.duration_hours * 3600
+    days = x.duration_hours // 24
+    with conn() as c:
+        c.execute(
+            "INSERT INTO licenses(key_hash,label,days,created,expires,device_id,status,duration_hours,owner_username) VALUES(?,?,?,?,?,NULL,'active',?,?)",
+            (digest(raw), x.label, days, created, expires, x.duration_hours, username)
+        )
+    return {"license_key": raw, "duration_hours": x.duration_hours, "lifetime": x.duration_hours == 0,
+            "expires_at": datetime.fromtimestamp(expires, timezone.utc).isoformat() if expires else None}
+
+
 @app.post("/user/logout")
 def user_logout(authorization: str = Header(default="")):
     token=authorization.removeprefix("Bearer ").strip()
