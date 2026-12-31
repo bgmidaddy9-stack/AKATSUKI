@@ -1,4 +1,8 @@
 import os, sqlite3, secrets, hashlib, time, hmac
+try:
+    import psycopg
+except ImportError:
+    psycopg = None
 from contextlib import contextmanager
 from pathlib import Path
 from datetime import datetime, timezone
@@ -7,24 +11,56 @@ from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
 
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 DB = os.getenv("AKATSUKI_DB", "akatsuki.db")
 TOKEN = os.getenv("AKATSUKI_ADMIN_TOKEN", "")
-app = FastAPI(title="AKATSUKI License API", version="1.1.0")
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST", "OPTIONS"], allow_headers=["Content-Type", "X-Admin-Token", "Authorization"])
+DB_INTEGRITY_ERROR = sqlite3.IntegrityError
+
+class HybridRow(dict):
+    def __getitem__(self, key):
+        if isinstance(key, int):
+            return list(self.values())[key]
+        return super().__getitem__(key)
+
+def hybrid_row(cursor):
+    names = [column.name for column in cursor.description]
+    def make_row(values):
+        return HybridRow(zip(names, values))
+    return make_row
+
+class PostgresCompat:
+    def __init__(self, raw):
+        self.raw = raw
+    def execute(self, sql, params=()):
+        return self.raw.execute(sql.replace("?", "%s"), params or ())
 
 @contextmanager
 def conn():
-    c = sqlite3.connect(DB, timeout=30)
-    c.row_factory = sqlite3.Row
-    c.execute("PRAGMA busy_timeout=30000")
-    try:
-        yield c
-        c.commit()
-    except Exception:
-        c.rollback()
-        raise
-    finally:
-        c.close()
+    if DATABASE_URL:
+        if psycopg is None:
+            raise RuntimeError("psycopg is required when DATABASE_URL is configured")
+        raw = psycopg.connect(DATABASE_URL, row_factory=hybrid_row, connect_timeout=15)
+        try:
+            yield PostgresCompat(raw)
+            raw.commit()
+        except Exception:
+            raw.rollback()
+            raise
+        finally:
+            raw.close()
+    else:
+        c = sqlite3.connect(DB, timeout=30)
+        c.row_factory = sqlite3.Row
+        c.execute("PRAGMA busy_timeout=30000")
+        try:
+            yield c
+            c.commit()
+        except Exception:
+            c.rollback()
+            raise
+        finally:
+            c.close()
+
 
 def now():
     return int(time.time())
@@ -36,23 +72,47 @@ def check(token):
     if not TOKEN or not secrets.compare_digest(token or "", TOKEN):
         raise HTTPException(401, "Admin authentication failed")
 
-with conn() as c:
-    c.executescript("""
-    CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, username TEXT UNIQUE, referral TEXT, created INTEGER);
-    CREATE TABLE IF NOT EXISTS referrals(code TEXT PRIMARY KEY, active INTEGER DEFAULT 1);
-    CREATE TABLE IF NOT EXISTS licenses(key_hash TEXT PRIMARY KEY, label TEXT, days INTEGER, created INTEGER, expires INTEGER, device_id TEXT, status TEXT);
-    """)
-    license_columns = {row["name"] for row in c.execute("PRAGMA table_info(licenses)").fetchall()}
-    if "duration_hours" not in license_columns:
-        c.execute("ALTER TABLE licenses ADD COLUMN duration_hours INTEGER NOT NULL DEFAULT 720")
-    c.execute("INSERT OR IGNORE INTO referrals VALUES('AKATSUKI-START',1)")
-    user_cols = {row["name"] for row in c.execute("PRAGMA table_info(users)").fetchall()}
-    if "password_hash" not in user_cols:
-        c.execute("ALTER TABLE users ADD COLUMN password_hash TEXT")
-    lic_cols = {row["name"] for row in c.execute("PRAGMA table_info(licenses)").fetchall()}
-    if "owner_username" not in lic_cols:
-        c.execute("ALTER TABLE licenses ADD COLUMN owner_username TEXT")
-    c.execute("CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY, username TEXT NOT NULL, expires INTEGER NOT NULL)")
+if DATABASE_URL:
+    DB_INTEGRITY_ERROR = psycopg.IntegrityError
+    with conn() as c:
+        c.execute("""CREATE TABLE IF NOT EXISTS users(
+            id BIGSERIAL PRIMARY KEY, username TEXT UNIQUE, referral TEXT, created BIGINT,
+            password_hash TEXT
+        )""")
+        c.execute("""CREATE TABLE IF NOT EXISTS referrals(
+            code TEXT PRIMARY KEY, active INTEGER DEFAULT 1
+        )""")
+        c.execute("""CREATE TABLE IF NOT EXISTS licenses(
+            key_hash TEXT PRIMARY KEY, label TEXT, days INTEGER, created BIGINT, expires BIGINT,
+            device_id TEXT, status TEXT, duration_hours INTEGER NOT NULL DEFAULT 720,
+            owner_username TEXT
+        )""")
+        c.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash TEXT")
+        c.execute("ALTER TABLE licenses ADD COLUMN IF NOT EXISTS duration_hours INTEGER NOT NULL DEFAULT 720")
+        c.execute("ALTER TABLE licenses ADD COLUMN IF NOT EXISTS owner_username TEXT")
+        c.execute("INSERT INTO referrals(code, active) VALUES('AKATSUKI-START',1) ON CONFLICT(code) DO NOTHING")
+        c.execute("""CREATE TABLE IF NOT EXISTS sessions(
+            token_hash TEXT PRIMARY KEY, username TEXT NOT NULL, expires BIGINT NOT NULL
+        )""")
+else:
+    with conn() as c:
+        c.executescript("""
+        CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, username TEXT UNIQUE, referral TEXT, created INTEGER);
+        CREATE TABLE IF NOT EXISTS referrals(code TEXT PRIMARY KEY, active INTEGER DEFAULT 1);
+        CREATE TABLE IF NOT EXISTS licenses(key_hash TEXT PRIMARY KEY, label TEXT, days INTEGER, created INTEGER, expires INTEGER, device_id TEXT, status TEXT);
+        """)
+        license_columns = {row["name"] for row in c.execute("PRAGMA table_info(licenses)").fetchall()}
+        if "duration_hours" not in license_columns:
+            c.execute("ALTER TABLE licenses ADD COLUMN duration_hours INTEGER NOT NULL DEFAULT 720")
+        c.execute("INSERT OR IGNORE INTO referrals VALUES('AKATSUKI-START',1)")
+        user_cols = {row["name"] for row in c.execute("PRAGMA table_info(users)").fetchall()}
+        if "password_hash" not in user_cols:
+            c.execute("ALTER TABLE users ADD COLUMN password_hash TEXT")
+        lic_cols = {row["name"] for row in c.execute("PRAGMA table_info(licenses)").fetchall()}
+        if "owner_username" not in lic_cols:
+            c.execute("ALTER TABLE licenses ADD COLUMN owner_username TEXT")
+        c.execute("CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY, username TEXT NOT NULL, expires INTEGER NOT NULL)")
+    
 
 class Registration(BaseModel):
     username: str = Field(min_length=3, max_length=40, pattern=r"^[A-Za-z0-9_.-]+$")
@@ -111,7 +171,7 @@ def register(x: Registration):
             raise HTTPException(403, "Invalid or disabled referral code")
         try:
             c.execute("INSERT INTO users(username,referral,created) VALUES(?,?,?)", (x.username, x.referral_code, now()))
-        except sqlite3.IntegrityError:
+        except DB_INTEGRITY_ERROR:
             raise HTTPException(409, "Username already exists")
     return {"ok": True, "username": x.username}
 
@@ -191,7 +251,7 @@ def create_referral(x: ReferralCreate, x_admin_token: str = Header(default="")):
     with conn() as c:
         try:
             c.execute("INSERT INTO referrals(code,active) VALUES(?,1)", (code,))
-        except sqlite3.IntegrityError:
+        except DB_INTEGRITY_ERROR:
             raise HTTPException(409, "Referral code already exists")
     return {"ok": True, "code": code}
 
@@ -251,7 +311,7 @@ def auth_register(x: UserRegister):
         try:
             c.execute("INSERT INTO users(username,referral,created,password_hash) VALUES(?,?,?,?)",
                       (username, code, now(), password_hash(x.password)))
-        except sqlite3.IntegrityError:
+        except DB_INTEGRITY_ERROR:
             raise HTTPException(409, "Username already exists")
     return {"ok":True,"username":username}
 
