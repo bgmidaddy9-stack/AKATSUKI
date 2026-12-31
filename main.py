@@ -42,6 +42,9 @@ with conn() as c:
     CREATE TABLE IF NOT EXISTS referrals(code TEXT PRIMARY KEY, active INTEGER DEFAULT 1);
     CREATE TABLE IF NOT EXISTS licenses(key_hash TEXT PRIMARY KEY, label TEXT, days INTEGER, created INTEGER, expires INTEGER, device_id TEXT, status TEXT);
     """)
+    license_columns = {row["name"] for row in c.execute("PRAGMA table_info(licenses)").fetchall()}
+    if "duration_hours" not in license_columns:
+        c.execute("ALTER TABLE licenses ADD COLUMN duration_hours INTEGER NOT NULL DEFAULT 720")
     c.execute("INSERT OR IGNORE INTO referrals VALUES('AKATSUKI-START',1)")
 
 class Registration(BaseModel):
@@ -60,7 +63,14 @@ class Registration(BaseModel):
 
 class Generate(BaseModel):
     label: str = Field(default="30-day license", min_length=1, max_length=80)
-    days: int = Field(default=30, ge=1, le=365)
+    duration_hours: int = Field(default=720, ge=0, le=8760)
+
+    @field_validator("duration_hours")
+    @classmethod
+    def allowed_duration(cls, value):
+        if value not in (0, 5, 12, 24, 168, 720):
+            raise ValueError("Choose 5 hours, 12 hours, 1 day, 7 days, 30 days, or lifetime")
+        return value
 
 class Activation(BaseModel):
     license_key: str = Field(min_length=10, max_length=100)
@@ -104,13 +114,13 @@ def activate(x: Activation):
         license_row = c.execute("SELECT * FROM licenses WHERE key_hash=?", (key_hash,)).fetchone()
         if not license_row or license_row["status"] != "active":
             raise HTTPException(403, "Invalid or revoked license")
-        if license_row["expires"] < now():
+        if license_row["expires"] and license_row["expires"] < now():
             raise HTTPException(403, "License expired")
         if license_row["device_id"] and license_row["device_id"] != x.device_id:
             raise HTTPException(403, "License is already bound to another device")
         if not license_row["device_id"]:
             c.execute("UPDATE licenses SET device_id=? WHERE key_hash=?", (x.device_id, key_hash))
-        return {"ok": True, "expires_at": datetime.fromtimestamp(license_row["expires"], timezone.utc).isoformat()}
+        return {"ok": True, "lifetime": license_row["expires"] == 0, "expires_at": datetime.fromtimestamp(license_row["expires"], timezone.utc).isoformat() if license_row["expires"] else None}
 
 @app.get("/admin/summary")
 def summary(x_admin_token: str = Header(default="")):
@@ -118,8 +128,8 @@ def summary(x_admin_token: str = Header(default="")):
     with conn() as c:
         return {
             "users": c.execute("SELECT COUNT(*) FROM users").fetchone()[0],
-            "active_licenses": c.execute("SELECT COUNT(*) FROM licenses WHERE status='active' AND expires>=?", (now(),)).fetchone()[0],
-            "expired_licenses": c.execute("SELECT COUNT(*) FROM licenses WHERE expires<?", (now(),)).fetchone()[0],
+            "active_licenses": c.execute("SELECT COUNT(*) FROM licenses WHERE status='active' AND (expires=0 OR expires>=?)", (now(),)).fetchone()[0],
+            "expired_licenses": c.execute("SELECT COUNT(*) FROM licenses WHERE expires>0 AND expires<?", (now(),)).fetchone()[0],
             "referrals": c.execute("SELECT COUNT(*) FROM referrals").fetchone()[0],
         }
 
@@ -135,16 +145,19 @@ def generate(x: Generate, x_admin_token: str = Header(default="")):
     check(x_admin_token)
     raw = "AKT-" + secrets.token_urlsafe(20).replace("-", "").replace("_", "")[:24].upper()
     created = now()
-    expires = created + x.days * 86400
+    expires = 0 if x.duration_hours == 0 else created + x.duration_hours * 3600
+    days = x.duration_hours // 24
     with conn() as c:
-        c.execute("INSERT INTO licenses VALUES(?,?,?,?,?,NULL,'active')", (digest(raw), x.label, x.days, created, expires))
-    return {"license_key": raw, "days": x.days, "expires_at": datetime.fromtimestamp(expires, timezone.utc).isoformat()}
+        c.execute("INSERT INTO licenses(key_hash,label,days,created,expires,device_id,status,duration_hours) VALUES(?,?,?,?,?,NULL,'active',?)",
+                  (digest(raw), x.label, days, created, expires, x.duration_hours))
+    return {"license_key": raw, "duration_hours": x.duration_hours, "lifetime": x.duration_hours == 0,
+            "expires_at": datetime.fromtimestamp(expires, timezone.utc).isoformat() if expires else None}
 
 @app.get("/admin/licenses")
 def licenses(x_admin_token: str = Header(default="")):
     check(x_admin_token)
     with conn() as c:
-        return [dict(row) for row in c.execute("SELECT label,days,created,expires,device_id,status FROM licenses ORDER BY created DESC LIMIT 500")]
+        return [dict(row) for row in c.execute("SELECT label,days,duration_hours,created,expires,device_id,status FROM licenses ORDER BY created DESC LIMIT 500")]
 
 @app.post("/admin/licenses/revoke")
 def revoke(license_key: str, x_admin_token: str = Header(default="")):
