@@ -14,6 +14,8 @@ from pydantic import BaseModel, Field, field_validator
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 DB = os.getenv("AKATSUKI_DB", "akatsuki.db")
 TOKEN = os.getenv("AKATSUKI_ADMIN_TOKEN", "")
+app = FastAPI(title="AKATSUKI License API", version="1.1.0")
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST", "OPTIONS"], allow_headers=["Content-Type", "X-Admin-Token", "Authorization"])
 DB_INTEGRITY_ERROR = sqlite3.IntegrityError
 
 class HybridRow(dict):
