@@ -412,4 +412,4 @@ private class MadaraIntroView(context: android.content.Context) : View(context) 
         p.textSize=w*.023f;style(Color.LTGRAY);c.drawText("AWAKEN THE SHADOW",cx,h*.90f,p);p.alpha=255
         postInvalidateDelayed(24)
     }
-}\n
+}
