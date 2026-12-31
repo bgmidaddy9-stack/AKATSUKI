@@ -81,7 +81,7 @@ if DATABASE_URL:
     with conn() as c:
         c.execute("""CREATE TABLE IF NOT EXISTS users(
             id BIGSERIAL PRIMARY KEY, username TEXT UNIQUE, referral TEXT, created BIGINT,
-            password_hash TEXT
+            password_hash TEXT, is_active INTEGER NOT NULL DEFAULT 1
         )""")
         c.execute("""CREATE TABLE IF NOT EXISTS referrals(
             code TEXT PRIMARY KEY, active INTEGER DEFAULT 1
@@ -92,6 +92,7 @@ if DATABASE_URL:
             owner_username TEXT
         )""")
         c.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash TEXT")
+        c.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active INTEGER NOT NULL DEFAULT 1")
         c.execute("ALTER TABLE licenses ADD COLUMN IF NOT EXISTS duration_hours INTEGER NOT NULL DEFAULT 720")
         c.execute("ALTER TABLE licenses ADD COLUMN IF NOT EXISTS owner_username TEXT")
         c.execute("INSERT INTO referrals(code, active) VALUES('AKATSUKI-START',1) ON CONFLICT(code) DO NOTHING")
@@ -112,6 +113,8 @@ else:
         user_cols = {row["name"] for row in c.execute("PRAGMA table_info(users)").fetchall()}
         if "password_hash" not in user_cols:
             c.execute("ALTER TABLE users ADD COLUMN password_hash TEXT")
+        if "is_active" not in user_cols:
+            c.execute("ALTER TABLE users ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1")
         lic_cols = {row["name"] for row in c.execute("PRAGMA table_info(licenses)").fetchall()}
         if "owner_username" not in lic_cols:
             c.execute("ALTER TABLE licenses ADD COLUMN owner_username TEXT")
@@ -152,6 +155,10 @@ class ReferralCreate(BaseModel):
 
 class ReferralToggle(BaseModel):
     code: str
+    active: bool
+
+class UserToggle(BaseModel):
+    username: str
     active: bool
 
 @app.get("/")
@@ -209,8 +216,20 @@ def summary(x_admin_token: str = Header(default="")):
 def list_users(x_admin_token: str = Header(default="")):
     check(x_admin_token)
     with conn() as c:
-        rows = c.execute("SELECT username, referral, created FROM users ORDER BY created DESC LIMIT 500").fetchall()
+        rows = c.execute("SELECT username, referral, created, is_active FROM users ORDER BY created DESC LIMIT 500").fetchall()
         return [dict(row) for row in rows]
+
+@app.post("/admin/users/toggle")
+def toggle_user(x: UserToggle, x_admin_token: str = Header(default="")):
+    check(x_admin_token)
+    username = x.username.strip()
+    with conn() as c:
+        result = c.execute("UPDATE users SET is_active=? WHERE username=?", (1 if x.active else 0, username))
+        if not result.rowcount:
+            raise HTTPException(404, "User not found")
+        if not x.active:
+            c.execute("DELETE FROM sessions WHERE username=?", (username,))
+    return {"ok": True, "username": username, "active": x.active}
 
 @app.post("/admin/licenses")
 def generate(x: Generate, x_admin_token: str = Header(default="")):
@@ -229,7 +248,7 @@ def generate(x: Generate, x_admin_token: str = Header(default="")):
 def licenses(x_admin_token: str = Header(default="")):
     check(x_admin_token)
     with conn() as c:
-        return [dict(row) for row in c.execute("SELECT label,days,duration_hours,created,expires,device_id,status FROM licenses ORDER BY created DESC LIMIT 500")]
+        return [dict(row) for row in c.execute("SELECT label,days,duration_hours,created,expires,device_id,status,owner_username FROM licenses ORDER BY created DESC LIMIT 500")]
 
 @app.post("/admin/licenses/revoke")
 def revoke(license_key: str, x_admin_token: str = Header(default="")):
@@ -322,8 +341,10 @@ def auth_register(x: UserRegister):
 @app.post("/auth/login")
 def auth_login(x: UserLogin):
     with conn() as c:
-        row=c.execute("SELECT username,password_hash FROM users WHERE username=?", (x.username.strip(),)).fetchone()
-        if not row or not row["password_hash"] or not password_ok(x.password,row["password_hash"]):
+        row=c.execute("SELECT username,password_hash,is_active FROM users WHERE username=?", (x.username.strip(),)).fetchone()
+        if not row or not row["is_active"]:
+            raise HTTPException(403, "Account disabled; contact an administrator")
+        if not row["password_hash"] or not password_ok(x.password,row["password_hash"]):
             raise HTTPException(401,"Incorrect username or password")
         token=secrets.token_urlsafe(36)
         c.execute("INSERT INTO sessions(token_hash,username,expires) VALUES(?,?,?)",(digest(token),row["username"],now()+86400*14))
