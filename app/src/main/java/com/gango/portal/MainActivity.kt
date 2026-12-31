@@ -35,7 +35,6 @@ class MainActivity : Activity() {
         webView.settings.domStorageEnabled = true
         webView.settings.loadsImagesAutomatically = true
         webView.settings.mediaPlaybackRequiresUserGesture = false
-        webView.setInitialScale(95)
         webView.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
