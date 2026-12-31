@@ -192,7 +192,7 @@ class MainActivity : Activity() {
         intro.animate().alpha(1f).setDuration(220).start()
         intro.postDelayed({
             intro.animate().alpha(0f).setDuration(500).withEndAction { stage.removeView(intro) }.start()
-        }, 3000)
+        }, 5200)
         brand.alpha = 0f
         brand.translationY = dp(12).toFloat()
         brand.animate().alpha(1f).translationY(0f).setDuration(650).setInterpolator(DecelerateInterpolator()).start()
@@ -334,76 +334,82 @@ class MainActivity : Activity() {
 }
 
 
-/** Cinematic original anime-inspired intro, drawn natively so it works offline. */
+/** Original Madara-inspired cinematic anime intro, rendered offline with native Canvas. */
 private class MadaraIntroView(context: android.content.Context) : View(context) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val start = System.currentTimeMillis()
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-    private val crimson = Color.rgb(238, 24, 52)
-    private val black = Color.rgb(5, 5, 10)
-    private fun paint(color: Int, style: Paint.Style = Paint.Style.FILL, width: Float = 1f) {
-        p.color = color; p.style = style; p.strokeWidth = width
+    private val crimson = Color.rgb(255, 22,  fifty())
+    private fun fifty() = 50
+    private val ember = Color.rgb(255, 92, 35)
+    private val black = Color.rgb(3, 3, 8)
+    private fun style(color: Int, s: Paint.Style = Paint.Style.FILL, width: Float = 1f) {
+        p.color = color; p.style = s; p.strokeWidth = width; p.shader = null
     }
+    private fun glow(color: Int, radius: Float) { p.setShadowLayer(radius, 0f, 0f, color) }
     override fun onDraw(c: Canvas) {
         super.onDraw(c)
-        val w = width.toFloat(); val h = height.toFloat()
-        if (w <= 0f || h <= 0f) return
-        val t = (System.currentTimeMillis() - start) / 1000f
+        val w=width.toFloat(); val h=height.toFloat()
+        if(w<=0f||h<=0f)return
+        val t=(System.currentTimeMillis()-start)/1000f
+        val cx=w*.5f; val cy=h*.36f
         c.drawColor(black)
-        p.shader = RadialGradient(w*.5f,h*.34f,w*.55f,intArrayOf(Color.rgb(120,5,22),Color.rgb(37,4,15),black),null,Shader.TileMode.CLAMP)
-        c.drawRect(0f,0f,w,h,p); p.shader = null
-        // Blood moon with a breathing crimson aura.
-        val pulse = 1f + .025f*kotlin.math.sin(t*3.2f)
-        paint(Color.argb(65,255,20,48)); c.drawCircle(w*.5f,h*.31f,w*.34f*pulse,p)
-        p.shader = RadialGradient(w*.5f,h*.31f,w*.26f,intArrayOf(Color.rgb(255,85,98),Color.rgb(155,5,27),Color.rgb(55,0,13)),null,Shader.TileMode.CLAMP)
-        c.drawCircle(w*.5f,h*.31f,w*.245f,p); p.shader=null
-        paint(Color.argb(90,25,0,8),Paint.Style.STROKE,dp(2).toFloat()); c.drawCircle(w*.5f,h*.31f,w*.245f,p)
-        // Anime warrior silhouette and spiked hair.
-        val cx=w*.5f; val headY=h*.31f; val unit=w*.001f
-        val hair=Path().apply {
-            moveTo(cx-w*.22f,headY+h*.02f)
-            lineTo(cx-w*.31f,headY-h*.09f); lineTo(cx-w*.24f,headY-h*.075f)
-            lineTo(cx-w*.27f,headY-h*.18f); lineTo(cx-w*.15f,headY-h*.12f)
-            lineTo(cx-w*.12f,headY-h*.23f); lineTo(cx-w*.035f,headY-h*.15f)
-            lineTo(cx+w*.045f,headY-h*.24f); lineTo(cx+w*.10f,headY-h*.13f)
-            lineTo(cx+w*.22f,headY-h*.18f); lineTo(cx+w*.20f,headY-h*.08f)
-            lineTo(cx+w*.30f,headY-h*.10f); lineTo(cx+w*.22f,headY+h*.08f)
-            close()
+        p.shader=RadialGradient(cx,cy,w*.82f,intArrayOf(Color.rgb(92,4,21),Color.rgb(30,3,13),black),null,Shader.TileMode.CLAMP)
+        c.drawRect(0f,0f,w,h,p);p.shader=null
+        // Blood moon and rotating chakra rings.
+        val beat=1f+.035f*kotlin.math.sin(t*4.4f)
+        style(Color.argb(65,255,20,50));c.drawCircle(cx,cy,w*.39f*beat,p)
+        p.shader=RadialGradient(cx,cy,w*.25f,intArrayOf(Color.rgb(255,115,122),Color.rgb(185,8,36),Color.rgb(53,0,15)),null,Shader.TileMode.CLAMP)
+        c.drawCircle(cx,cy,w*.235f,p);p.shader=null
+        for(r in 0..2){
+            style(Color.argb(155-r*35,255,35,61),Paint.Style.STROKE,dp(1+r).toFloat())
+            c.save();c.rotate((t*(if(r==1)-32f else 22f))+r*38f,cx,cy)
+            c.drawOval(cx-w*(.27f+r*.055f),cy-h*(.15f+r*.035f),cx+w*(.27f+r*.055f),cy+h*(.15f+r*.035f),p)
+            for(k in 0..11){val a=kotlin.math.PI*2*k/12;val x=cx+kotlin.math.cos(a).toFloat()*w*(.28f+r*.055f);val y=cy+kotlin.math.sin(a).toFloat()*h*(.16f+r*.035f);c.drawCircle(x,y,dp(2).toFloat(),p)}
+            c.restore()
         }
-        paint(Color.rgb(2,2,6)); c.drawPath(hair,p)
-        val body=Path().apply {
-            moveTo(cx-w*.10f,headY+h*.04f); lineTo(cx+w*.11f,headY+h*.04f)
-            lineTo(cx+w*.32f,h*.73f); lineTo(cx+w*.40f,h*.90f)
-            lineTo(cx-w*.40f,h*.90f); lineTo(cx-w*.32f,h*.73f); close()
+        // Cloaked shinobi silhouette with long spiked hair.
+        val headY=cy+h*.01f
+        val hair=Path().apply{
+            moveTo(cx-w*.20f,headY+h*.04f);lineTo(cx-w*.30f,headY-h*.08f)
+            lineTo(cx-w*.23f,headY-h*.075f);lineTo(cx-w*.27f,headY-h*.19f)
+            lineTo(cx-w*.14f,headY-h*.12f);lineTo(cx-w*.10f,headY-h*.25f)
+            lineTo(cx-w*.015f,headY-h*.16f);lineTo(cx+w*.07f,headY-h*.24f)
+            lineTo(cx+w*.13f,headY-h*.12f);lineTo(cx+w*.25f,headY-h*.18f)
+            lineTo(cx+w*.22f,headY-h*.07f);lineTo(cx+w*.31f,headY-h*.09f)
+            lineTo(cx+w*.20f,headY+h*.07f);close()
         }
-        paint(Color.rgb(8,7,13)); c.drawPath(body,p)
-        paint(Color.rgb(105,12,29),Paint.Style.STROKE,dp(2).toFloat()); c.drawPath(body,p)
-        // One glowing Sharingan eye.
-        paint(Color.argb(190,255,18,46)); c.drawOval(cx+w*.045f,headY-h*.008f,cx+w*.13f,headY+h*.012f,p)
-        paint(Color.WHITE); c.drawCircle(cx+w*.088f,headY+h*.002f,dp(2).toFloat(),p)
-        paint(crimson,Paint.Style.STROKE,dp(1).toFloat()); c.drawCircle(cx+w*.088f,headY+h*.002f,dp(7).toFloat(),p)
-        // Floating embers and fire arcs.
-        for (i in 0 until 34) {
-            val phase=(t*0.45f+i*.173f)%1f
-            val x=((i*73)%997)/997f*w
-            val y=h*(.48f+phase*.43f)
-            val alpha=(130*(1f-phase)).toInt().coerceIn(0,150)
-            paint(Color.argb(alpha,255,35+(i%3)*30,15))
-            c.drawCircle(x,y,dp(1+(i%3)).toFloat(),p)
+        style(Color.rgb(1,1,5));c.drawPath(hair,p)
+        val torso=Path().apply{moveTo(cx-w*.10f,headY+h*.05f);lineTo(cx+w*.10f,headY+h*.05f);lineTo(cx+w*.39f,h*.78f);lineTo(cx+w*.46f,h*.94f);lineTo(cx-w*.46f,h*.94f);lineTo(cx-w*.39f,h*.78f);close()}
+        style(Color.rgb(7,6,12));c.drawPath(torso,p)
+        style(Color.rgb(130,10,34),Paint.Style.STROKE,dp(2).toFloat());c.drawPath(torso,p)
+        // Red armor plates / shoulder flares.
+        for(side in listOf(-1f,1f)){
+            val armor=Path().apply{moveTo(cx+side*w*.10f,h*.57f);lineTo(cx+side*w*.34f,h*.61f);lineTo(cx+side*w*.43f,h*.76f);lineTo(cx+side*w*.27f,h*.72f);close()}
+            style(Color.rgb(55,5,19));c.drawPath(armor,p)
+            style(Color.rgb(220,20,49),Paint.Style.STROKE,dp(2).toFloat());c.drawPath(armor,p)
         }
-        paint(Color.argb(190,255,35,48),Paint.Style.STROKE,dp(2).toFloat())
-        val flame=Path().apply { moveTo(w*.08f,h*.78f); cubicTo(w*.22f,h*.64f,w*.14f,h*.93f,w*.34f,h*.82f); cubicTo(w*.48f,h*.74f,w*.54f,h*.96f,w*.68f,h*.80f); cubicTo(w*.82f,h*.68f,w*.82f,h*.91f,w*.95f,h*.75f) }
-        c.drawPath(flame,p)
-        // Brand reveal.
-        p.typeface=Typeface.create("sans-serif-black",Typeface.BOLD)
-        p.textAlign=Paint.Align.CENTER
-        p.textSize=w*.105f
-        p.setShadowLayer(dp(18).toFloat(),0f,0f,crimson)
-        paint(Color.WHITE); c.drawText("𝐀𝐊𝐀𝐓𝐒𝐔𝐊𝐈",cx,h*.79f,p)
+        // One intense Sharingan eye and tomoe-like orbit marks.
+        style(Color.argb(245,255,18,42));glow(crimson,dp(18).toFloat())
+        c.drawOval(cx+w*.035f,headY-h*.008f,cx+w*.145f,headY+h*.025f,p);p.clearShadowLayer()
+        style(Color.WHITE);c.drawCircle(cx+w*.09f,headY+h*.008f,dp(2).toFloat(),p)
+        style(crimson,Paint.Style.STROKE,dp(1).toFloat());c.drawCircle(cx+w*.09f,headY+h*.008f,dp(10).toFloat(),p)
+        // Susanoo-like spectral rib arcs rising behind the warrior.
+        style(Color.argb(105,255,35,65),Paint.Style.STROKE,dp(5).toFloat());glow(crimson,dp(12).toFloat())
+        for(i in 0..4){val path=Path().apply{moveTo(cx-w*(.42f-i*.035f),h*.76f);cubicTo(cx-w*(.54f-i*.025f),h*(.40f+i*.025f),cx+w*(.54f-i*.025f),h*(.40f+i*.025f),cx+w*(.42f-i*.035f),h*.76f)};c.drawPath(path,p)}
         p.clearShadowLayer()
-        p.textSize=w*.027f
-        paint(crimson); c.drawText("THE SHADOW RISES",cx,h*.835f,p)
-        p.textSize=w*.021f; paint(Color.LTGRAY); c.drawText("PREMIUM  •  POWER  •  CONTROL",cx,h*.875f,p)
-        postInvalidateDelayed(32)
+        // Animated lightning cracks.
+        for(i in 0..6){val x=w*(.08f+i*.14f);val phase=(t*1.7f+i*.71f)%1f;val path=Path().apply{moveTo(x,h*(.18f+phase*.12f));lineTo(x-w*.025f,h*(.27f+phase*.12f));lineTo(x+w*.012f,h*(.34f+phase*.12f));lineTo(x-w*.018f,h*(.43f+phase*.12f))};style(Color.argb((90+100*kotlin.math.abs(kotlin.math.sin(t*5+i))).toInt(),255,45,70),Paint.Style.STROKE,dp(2).toFloat());c.drawPath(path,p)}
+        // Dense rising embers and sweeping flame ribbon.
+        for(i in 0 until 72){val phase=(t*(.22f+(i%5)*.07f)+i*.137f)%1f;val x=((i*137)%997)/997f*w+ kotlin.math.sin(t*2+i)*dp(8);val y=h*(.98f-phase*.88f);val a=(210*(1f-phase)).toInt().coerceIn(0,210);style(Color.argb(a,255,55+(i%4)*35,12));c.drawCircle(x,y,dp(1+i%3).toFloat(),p)}
+        val sweep=Path().apply{moveTo(0f,h*.80f);cubicTo(w*.23f,h*.56f,w*.14f,h*.99f,w*.42f,h*.81f);cubicTo(w*.66f,h*.62f,w*.73f,h*.98f,w,h*.72f)}
+        style(Color.argb(225,255,35,55),Paint.Style.STROKE,dp(3).toFloat());glow(crimson,dp(14).toFloat());c.drawPath(sweep,p);p.clearShadowLayer()
+        // Cinematic title reveal.
+        val reveal=((t-1.1f)/1.3f).coerceIn(0f,1f)
+        p.textAlign=Paint.Align.CENTER;p.typeface=Typeface.create("sans-serif-black",Typeface.BOLD);p.textSize=w*.105f
+        p.alpha=(255*reveal).toInt();style(Color.WHITE);glow(crimson,dp(20).toFloat());c.drawText("𝐀𝐊𝐀𝐓𝐒𝐔𝐊𝐈",cx,h*.82f,p);p.clearShadowLayer();p.alpha=255
+        p.textSize=w*.032f;style(crimson);p.alpha=(255*reveal).toInt();c.drawText("THE GHOST OF THE UCHIHA",cx,h*.865f,p)
+        p.textSize=w*.023f;style(Color.LTGRAY);c.drawText("AWAKEN THE SHADOW",cx,h*.90f,p);p.alpha=255
+        postInvalidateDelayed(24)
     }
-}
+}\n
