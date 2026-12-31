@@ -339,6 +339,7 @@ class MainActivity : Activity() {
 private class MadaraIntroView(context: android.content.Context) : View(context) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val start = System.currentTimeMillis()
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private val crimson = Color.rgb(238, 24, 52)
     private val black = Color.rgb(5, 5, 10)
     private fun paint(color: Int, style: Paint.Style = Paint.Style.FILL, width: Float = 1f) {
