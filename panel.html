@@ -49,7 +49,63 @@ input,select{width:100%;background:#09080d;border:1px solid #3a2932;color:#fff;b
 @media(max-width:1000px){:root{--sidebar:220px}.main{padding:24px 20px}.stats{grid-template-columns:repeat(2,1fr)}.content-grid{grid-template-columns:1fr}.login-art{min-height:520px}}
 @media(max-width:700px){#login{grid-template-columns:1fr;padding:18px;gap:14px}.login-art{min-height:240px;max-height:260px;border-radius:18px}.login-art:before{width:210px;height:210px;right:3%;top:-20px}.warrior{height:95%;width:42%;right:4%}.login-copy{padding:20px}.display{font-size:56px;margin:9px 0}.login-copy p{font-size:11px;margin:5px 0}.login-box{padding:25px;width:100%}.sidebar{width:0;padding:0;border:0;overflow:hidden;transition:width .25s,padding .25s}.sidebar.open{width:260px;padding:22px 16px;border-right:1px solid #30202a;box-shadow:20px 0 70px #000b}.main{margin-left:0;padding:18px 14px 35px}.mobile-menu{display:inline-block}.topbar{margin-bottom:18px}.page-title{font-size:27px}.profile .pname{display:none}.hero{min-height:185px;padding:22px 18px}.hero:before{right:-22%;width:210px;height:210px}.hero-text{max-width:75%}.hero h1{font-size:42px}.hero p{font-size:10px}.hero-figure{right:-4%;transform:scale(.78);transform-origin:bottom right}.stats{gap:9px}.stat-card{padding:13px}.stat-value{font-size:30px}.stat-head{font-size:10px}.panel{padding:15px}.field-row{grid-template-columns:1fr}.top-actions .ghost{display:none}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
-</style></head><body><div class="noise"></div><div class="ambient"></div>
+
+/* GANG O member-dashboard visual theme */
+:root{color-scheme:dark;--bg:#070407;--panel:#130a0e;--panel2:#170b11;--line:#5d1726;--muted:#c6aeb5;--text:#fff;--red:#ff2438;--red2:#ff5268;--gold:#ff8491;--green:#58f49b;--sidebar:252px}
+body{background:#070407;color:#fff;font:15px/1.45 system-ui,Arial,sans-serif}
+body:before{background:linear-gradient(90deg,#050306d9,#17070d88 55%,#050306d9),linear-gradient(0deg,#050306dd,transparent 65%)}
+.bg{position:fixed;inset:0;z-index:-2;overflow:hidden;pointer-events:none}
+.madara-video{position:absolute;top:50%;left:50%;width:100vw;height:56.25vw;min-height:100vh;min-width:177.78vh;transform:translate(-50%,-50%);border:0;pointer-events:none;opacity:.43}
+.video-shade{position:absolute;inset:0;background:linear-gradient(90deg,#050306e8,#17070d88 55%,#050306e8),linear-gradient(0deg,#050306ee,transparent 65%)}
+.particles{position:fixed;inset:0;pointer-events:none;z-index:-1;background-image:radial-gradient(#ff4354 1px,transparent 1px);background-size:75px 75px;opacity:.14;animation:drift 18s linear infinite}
+@keyframes drift{to{background-position:150px 220px}}
+.brand{font-family:system-ui,Arial,sans-serif;font-style:italic;font-weight:1000;letter-spacing:-1px}
+.brand span,.display span,.hero h1 span{color:#ff2438;text-shadow:0 0 20px #ff1b3c55}
+.eyebrow,.hero-tag{color:#ff6878}
+.login-art{border-color:#6a1a2c;border-radius:18px;background-image:linear-gradient(90deg,#07040788,#07040744),url('https://images.wallpapersden.com/image/download/madara-uchiha-sharingan-power_bmdqbmeUmZqaraWkpJRnamtlrWZsZWU.jpg');background-size:cover;background-position:center 28%;box-shadow:0 0 32px #d20d3533}
+.login-art:before{background:radial-gradient(circle at 35% 30%,#ff8790,#d10e32 55%,#4b0719 76%);box-shadow:0 0 80px #ed173e66}
+.login-box,.panel,.stat-card,.profile,.side-bottom{background:linear-gradient(145deg,#170b11ed,#090609f2);border-color:#6a1a2c;box-shadow:0 10px 35px #0008}
+.login-box{border-radius:18px}
+.sidebar{background:linear-gradient(180deg,#11070cfa,#080508fa);border-right:1px solid #6c1a2b;backdrop-filter:blur(12px)}
+.side-brand{border-bottom-color:#5d1726}
+.nav-label{color:#b18c98}
+.nav button{color:#f7e9ed}
+.nav button .ico{color:#ff5268}
+.nav button:hover,.nav button.active{background:#4b0c1d;border-color:#ff2945}
+.nav button.active{box-shadow:inset 2px 0 #ff2438}
+.main{background:transparent}
+.crumb{color:#c6aeb5}
+.page-title{font-family:system-ui,Arial,sans-serif;font-weight:900;letter-spacing:-.5px}
+.hero{border-color:#8d2037;border-radius:15px;background-image:linear-gradient(100deg,#260a17e8,#10080de8),url('https://images.wallpapersden.com/image/download/madara-uchiha-sharingan-power_bmdqbmeUmZqaraWkpJRnamtlrWZsZWU.jpg');background-size:cover;background-position:center 28%;box-shadow:0 10px 35px #0008}
+.hero:before{background:radial-gradient(circle at 35% 30%,#ff8790,#d10e32 55%,#4b0719 76%);box-shadow:0 0 80px #ed173e66;opacity:.7}
+.hero h1{font-family:system-ui,Arial,sans-serif;text-shadow:0 0 24px #ff1b3c55}
+.stat-card{border:1px solid #6a1a2c;border-radius:15px}
+.stat-head{color:#c9aeb8}
+.stat-value{color:#ff5368}
+.panel{border-radius:15px}
+.panel-title{color:#fff}
+.panel-sub,.sub{color:#c6aeb5}
+input,select{background:#090609;border-color:#6a1a2c;color:#fff;border-radius:9px}
+input:focus,select:focus{border-color:#ff4058;box-shadow:0 0 0 2px #ff405822}
+.primary{background:linear-gradient(110deg,#ff172f,#a90020);color:#fff;border:1px solid #ff5265;border-radius:10px;padding:12px 19px;font-weight:800;box-shadow:0 0 18px #ff153a55}
+.primary:hover{filter:brightness(1.2);transform:translateY(-1px);box-shadow:0 0 22px #ff153a66}
+.secondary,.icon-btn,.ghost{background:#0d080b;color:#fff;border:1px solid #a52a42;border-radius:10px}
+.secondary:hover,.icon-btn:hover,.ghost:hover{border-color:#ff5268;color:#ff9aa6;background:#2b0b16}
+.danger{background:#4b0c1d;border:1px solid #a52a42;color:#ffb4c0;border-radius:9px}
+.danger:hover{background:#7a1c35}
+.key-result{border-color:#8d2037;background:linear-gradient(120deg,#2b0c19,#120d14)}
+.key-value{color:#ff8296}
+table{border-collapse:collapse}
+th{color:#ff8491;border-bottom-color:#46202c}
+td{border-bottom-color:#46202c;color:#f0dfe5}
+tbody tr:hover{background:#4b0c1d44}
+.pill{background:#12372c;color:#5df49a}
+.pill.off{background:#3d1723;color:#ff9aaa}
+.notice{border-color:#8d2037;background:#28101a;color:#ffb8c4}
+.avatar{background:radial-gradient(circle,#ff5468,#430817);border:1px solid #ff4a60}
+.toast{background:#1c0b12;border-color:#ff4058;color:#fff}
+@media(max-width:700px){.main{background:transparent}.sidebar.open{background:linear-gradient(180deg,#11070cfa,#080508fa);border-right-color:#6c1a2b}.hero{padding:22px 18px}}
+</style></head><body><div class="bg"><iframe class="madara-video" src="https://www.youtube-nocookie.com/embed/n9PZao5Akss?autoplay=1&mute=1&controls=0&loop=1&playlist=n9PZao5Akss&playsinline=1&rel=0&modestbranding=1" title="Madara background video" allow="autoplay; encrypted-media; picture-in-picture" loading="eager"></iframe><div class="video-shade"></div></div><div class="particles"></div><div class="noise"></div><div class="ambient"></div>
 <section id="login">
  <div class="login-art"><div class="lightning"></div><div class="warrior"><div class="cloak"></div><div class="neck"></div><div class="head"></div><div class="hair"></div><div class="band"></div><div class="eyes"></div><div class="collar"></div></div><div class="login-copy"><div class="eyebrow">THE SHADOW NETWORK • EST. AKATSUKI</div><div class="display">GANG <span>O</span></div><p>One command center. Total control. Welcome back to the inner circle.</p></div></div>
  <div class="login-box"><div class="brand">AKA<span>TSUKI</span></div><div class="eyebrow" style="margin-top:9px">PRIVATE ADMINISTRATION</div><h2>ENTER THE SHADOWS</h2><div class="sub">Authenticate to access your private license control center.</div><div class="field"><label>Administrator token</label><input id="token" type="password" autocomplete="current-password" placeholder="Enter your secure admin token"></div><button class="primary full" onclick="connect()">UNLOCK CONTROL CENTER&nbsp; →</button><div id="loginMsg" class="notice"></div><div class="login-foot">ENCRYPTED SESSION &nbsp;•&nbsp; AUTHORIZED ACCESS ONLY</div></div>
