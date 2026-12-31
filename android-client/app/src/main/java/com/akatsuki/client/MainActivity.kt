@@ -13,7 +13,6 @@ import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.widget.FrameLayout
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
@@ -402,10 +401,9 @@ private class MadaraIntroView(context: android.content.Context) : View(context) 
         p.setShadowLayer(dp(18).toFloat(),0f,0f,crimson)
         paint(Color.WHITE); c.drawText("𝐀𝐊𝐀𝐓𝐒𝐔𝐊𝐈",cx,h*.79f,p)
         p.clearShadowLayer()
-        p.textSize=w*.027f; p.letterSpacingSafe()
+        p.textSize=w*.027f
         paint(crimson); c.drawText("THE SHADOW RISES",cx,h*.835f,p)
         p.textSize=w*.021f; paint(Color.LTGRAY); c.drawText("PREMIUM  •  POWER  •  CONTROL",cx,h*.875f,p)
         postInvalidateDelayed(32)
     }
-    private fun Paint.letterSpacingSafe() { }
 }
