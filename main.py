@@ -1,4 +1,4 @@
-import os, sqlite3, secrets, hashlib, time
+import os, sqlite3, secrets, hashlib, time, hmac
 from contextlib import contextmanager
 from pathlib import Path
 from datetime import datetime, timezone
@@ -46,6 +46,13 @@ with conn() as c:
     if "duration_hours" not in license_columns:
         c.execute("ALTER TABLE licenses ADD COLUMN duration_hours INTEGER NOT NULL DEFAULT 720")
     c.execute("INSERT OR IGNORE INTO referrals VALUES('AKATSUKI-START',1)")
+    user_cols = {row["name"] for row in c.execute("PRAGMA table_info(users)").fetchall()}
+    if "password_hash" not in user_cols:
+        c.execute("ALTER TABLE users ADD COLUMN password_hash TEXT")
+    lic_cols = {row["name"] for row in c.execute("PRAGMA table_info(licenses)").fetchall()}
+    if "owner_username" not in lic_cols:
+        c.execute("ALTER TABLE licenses ADD COLUMN owner_username TEXT")
+    c.execute("CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY, username TEXT NOT NULL, expires INTEGER NOT NULL)")
 
 class Registration(BaseModel):
     username: str = Field(min_length=3, max_length=40, pattern=r"^[A-Za-z0-9_.-]+$")
@@ -195,3 +202,97 @@ def toggle_referral(x: ReferralToggle, x_admin_token: str = Header(default="")):
         if not result.rowcount:
             raise HTTPException(404, "Referral code not found")
     return {"ok": True}
+
+# GANG O user authentication and personal key dashboard
+class UserRegister(BaseModel):
+    username: str = Field(min_length=3, max_length=40, pattern=r"^[A-Za-z0-9_.-]+$")
+    password: str = Field(min_length=8, max_length=128)
+    referral_code: str = Field(min_length=4, max_length=80)
+
+class UserLogin(BaseModel):
+    username: str
+    password: str
+
+class AssignKey(BaseModel):
+    license_key: str
+    username: str
+
+def password_hash(password, salt=None):
+    salt = salt or secrets.token_bytes(16)
+    value = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 240000)
+    return salt.hex() + "$" + value.hex()
+
+def password_ok(password, stored):
+    try:
+        salt_hex, expected = stored.split("$", 1)
+        actual = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt_hex), 240000).hex()
+        return hmac.compare_digest(actual, expected)
+    except Exception:
+        return False
+
+def current_user(token):
+    if not token:
+        raise HTTPException(401, "Login required")
+    with conn() as c:
+        row = c.execute("SELECT username FROM sessions WHERE token_hash=? AND expires>?", (digest(token), now())).fetchone()
+    if not row:
+        raise HTTPException(401, "Session expired; please log in again")
+    return row["username"]
+
+@app.post("/auth/register")
+def auth_register(x: UserRegister):
+    username=x.username.strip()
+    code=x.referral_code.strip().upper()
+    with conn() as c:
+        ref=c.execute("SELECT active FROM referrals WHERE code=?", (code,)).fetchone()
+        if not ref or not ref["active"]:
+            raise HTTPException(403, "Invalid or disabled referral code")
+        try:
+            c.execute("INSERT INTO users(username,referral,created,password_hash) VALUES(?,?,?,?)",
+                      (username, code, now(), password_hash(x.password)))
+        except sqlite3.IntegrityError:
+            raise HTTPException(409, "Username already exists")
+    return {"ok":True,"username":username}
+
+@app.post("/auth/login")
+def auth_login(x: UserLogin):
+    with conn() as c:
+        row=c.execute("SELECT username,password_hash FROM users WHERE username=?", (x.username.strip(),)).fetchone()
+        if not row or not row["password_hash"] or not password_ok(x.password,row["password_hash"]):
+            raise HTTPException(401,"Incorrect username or password")
+        token=secrets.token_urlsafe(36)
+        c.execute("INSERT INTO sessions(token_hash,username,expires) VALUES(?,?,?)",(digest(token),row["username"],now()+86400*14))
+    return {"ok":True,"token":token,"username":row["username"],"expires_in":1209600}
+
+@app.get("/user/me")
+def user_me(authorization: str = Header(default="")):
+    username=current_user(authorization.removeprefix("Bearer ").strip())
+    return {"username":username}
+
+@app.get("/user/keys")
+def user_keys(authorization: str = Header(default="")):
+    username=current_user(authorization.removeprefix("Bearer ").strip())
+    with conn() as c:
+        rows=c.execute("""SELECT label,days,duration_hours,created,expires,device_id,status
+                          FROM licenses WHERE owner_username=? ORDER BY created DESC""",(username,)).fetchall()
+    return [dict(r) for r in rows]
+
+@app.post("/user/logout")
+def user_logout(authorization: str = Header(default="")):
+    token=authorization.removeprefix("Bearer ").strip()
+    if token:
+        with conn() as c:
+            c.execute("DELETE FROM sessions WHERE token_hash=?",(digest(token),))
+    return {"ok":True}
+
+@app.post("/admin/licenses/assign")
+def assign_license(x: AssignKey, x_admin_token: str = Header(default="")):
+    check(x_admin_token)
+    with conn() as c:
+        user=c.execute("SELECT username FROM users WHERE username=?",(x.username.strip(),)).fetchone()
+        if not user:
+            raise HTTPException(404,"User not found")
+        result=c.execute("UPDATE licenses SET owner_username=? WHERE key_hash=?",(user["username"],digest(x.license_key.strip())))
+        if not result.rowcount:
+            raise HTTPException(404,"License not found")
+    return {"ok":True,"username":x.username}
